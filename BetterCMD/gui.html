@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Better CMD - fft Studio</title>
+<style>
+/* ===== 全局重置 ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --accent: #2196F3;
+  --accent-dark: #1976D2;
+  --accent-light: #E3F2FD;
+  --bg: #ffffff;
+  --bg-soft: #F5F7FA;
+  --text: #1a1a2e;
+  --text-muted: #6c7293;
+  --text-dim: #9ca3af;
+  --border: #e5e7eb;
+  --card: #ffffff;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,0.12);
+  --radius: 12px;
+}
+html { scroll-behavior: smooth; }
+body {
+  font-family: "Segoe UI", "Microsoft YaHei UI", -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ===== 顶部导航栏 ===== */
+.navbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+  background: rgba(255,255,255,0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  height: 64px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 32px;
+  animation: slideDown 0.5s ease;
+}
+@keyframes slideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+.nav-brand { display: flex; align-items: center; gap: 10px; }
+.nav-logo {
+  font-size: 22px; font-weight: 700; color: var(--accent);
+  text-decoration: none; letter-spacing: -0.5px;
+}
+.nav-logo span { color: var(--text-dim); font-weight: 400; font-size: 14px; margin-left: 8px; }
+.nav-links { display: flex; gap: 8px; align-items: center; }
+.nav-links a, .nav-links button {
+  padding: 8px 16px; border: none; background: none; cursor: pointer;
+  font-size: 14px; color: var(--text-muted); text-decoration: none;
+  border-radius: 8px; transition: all 0.2s; font-family: inherit;
+}
+.nav-links a:hover, .nav-links button:hover { background: var(--accent-light); color: var(--accent); }
+.nav-links .btn-primary {
+  background: var(--accent); color: #fff; padding: 8px 20px;
+}
+.nav-links .btn-primary:hover { background: var(--accent-dark); color: #fff; }
+
+/* ===== Hero 区 ===== */
+.hero {
+  margin-top: 64px; padding: 80px 32px 60px;
+  text-align: center;
+  background: linear-gradient(180deg, var(--accent-light) 0%, var(--bg) 100%);
+  animation: fadeIn 0.8s ease;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+.hero h1 {
+  font-size: 48px; font-weight: 800; margin-bottom: 16px;
+  background: linear-gradient(135deg, var(--accent) 0%, #1565C0 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.hero p { font-size: 18px; color: var(--text-muted); max-width: 600px; margin: 0 auto 32px; }
+.hero-stats {
+  display: flex; gap: 48px; justify-content: center; margin-top: 40px;
+}
+.hero-stats .stat { text-align: center; }
+.hero-stats .stat-num {
+  font-size: 36px; font-weight: 800; color: var(--accent);
+  animation: countUp 1s ease;
+}
+@keyframes countUp { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
+.hero-stats .stat-label { font-size: 13px; color: var(--text-dim); }
+
+/* ===== 主内容区 ===== */
+.container { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+
+/* ===== 分类标签 ===== */
+.section { padding: 48px 0; }
+.section-title {
+  font-size: 28px; font-weight: 700; margin-bottom: 8px;
+}
+.section-title::after {
+  content: ''; display: block; width: 40px; height: 3px;
+  background: var(--accent); border-radius: 2px; margin-top: 8px;
+}
+.section-sub { color: var(--text-muted); font-size: 14px; margin-bottom: 32px; }
+
+.category-tabs {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 32px;
+}
+.category-tab {
+  padding: 8px 20px; border: 2px solid var(--border); background: #fff;
+  border-radius: 24px; cursor: pointer; font-size: 14px;
+  transition: all 0.25s; font-family: inherit; color: var(--text-muted);
+}
+.category-tab:hover { border-color: var(--accent); color: var(--accent); }
+.category-tab.active {
+  background: var(--accent); border-color: var(--accent); color: #fff;
+  box-shadow: 0 4px 12px rgba(33,150,243,0.3);
+}
+
+/* ===== 命令卡片网格 ===== */
+.cmd-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+.cmd-card {
+  background: var(--card); border-radius: var(--radius); padding: 24px;
+  box-shadow: var(--shadow); cursor: pointer; position: relative;
+  overflow: hidden; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 2px solid transparent;
+}
+.cmd-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: var(--accent); transform: scaleY(0);
+  transition: transform 0.3s; transform-origin: bottom;
+}
+.cmd-card:hover {
+  transform: translateY(-4px); box-shadow: var(--shadow-lg);
+  border-color: var(--accent-light);
+}
+.cmd-card:hover::before { transform: scaleY(1); transform-origin: top; }
+.cmd-card-name { font-size: 18px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+.cmd-card-desc { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+/* ===== 日志面板（可拉伸） ===== */
+.log-panel {
+  margin-top: 32px; background: #1e1e2e; border-radius: var(--radius);
+  overflow: hidden; box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+  min-height: 150px;
+}
+.log-resize-handle {
+  height: 8px; background: #2a2a3e; cursor: ns-resize;
+  position: relative; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.2s;
+}
+.log-resize-handle:hover { background: var(--accent); }
+.log-resize-handle::after {
+  content: ''; width: 40px; height: 3px; border-radius: 2px;
+  background: #555; transition: background 0.2s;
+}
+.log-resize-handle:hover::after { background: #fff; }
+.log-header {
+  padding: 10px 20px; background: #2a2a3e; color: #a0a0c0;
+  font-size: 13px; font-weight: 600; display: flex;
+  justify-content: space-between; align-items: center;
+  flex-shrink: 0;
+}
+.log-header .log-clear {
+  background: none; border: 1px solid #444; color: #888;
+  padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;
+  font-family: inherit; transition: all 0.2s;
+}
+.log-header .log-clear:hover { border-color: var(--accent); color: var(--accent); }
+.log-body {
+  flex: 1; overflow-y: auto; padding: 16px 20px;
+  font-family: "Cascadia Code", "Consolas", "Microsoft YaHei UI", monospace;
+  font-size: 13px; line-height: 1.6; color: #d4d4d4; white-space: pre-wrap;
+}
+.log-body .log-line { animation: slideIn 0.3s ease; }
+@keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+.log-body .log-line.error { color: #f87171; }
+.log-body .log-line.cmd { color: #60a5fa; font-weight: 600; }
+
+/* ===== 参数对话框 ===== */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 2000; align-items: center; justify-content: center;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.active { display: flex; animation: fadeIn 0.2s ease; }
+.modal {
+  background: #fff; border-radius: 16px; padding: 32px;
+  width: 90%; max-width: 500px; box-shadow: var(--shadow-lg);
+  animation: modalIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes modalIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+.modal h3 { font-size: 20px; margin-bottom: 8px; }
+.modal p { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; }
+.modal-field { margin-bottom: 16px; }
+.modal-field label {
+  display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px;
+  color: var(--text);
+}
+.modal-field label .opt { color: var(--text-dim); font-weight: 400; font-size: 12px; }
+.modal-field input, .modal-field select {
+  width: 100%; padding: 10px 14px; border: 2px solid var(--border);
+  border-radius: 8px; font-size: 14px; font-family: inherit;
+  transition: border-color 0.2s; background: #fff;
+}
+.modal-field input:focus, .modal-field select:focus {
+  outline: none; border-color: var(--accent);
+}
+.modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 24px; }
+.modal-actions button {
+  padding: 10px 24px; border: none; border-radius: 8px; cursor: pointer;
+  font-size: 14px; font-family: inherit; font-weight: 600; transition: all 0.2s;
+}
+.modal-actions .btn-run { background: var(--accent); color: #fff; }
+.modal-actions .btn-run:hover { background: var(--accent-dark); }
+.modal-actions .btn-cancel { background: var(--bg-soft); color: var(--text-muted); }
+.modal-actions .btn-cancel:hover { background: var(--border); }
+
+/* ===== 页脚 ===== */
+.footer {
+  text-align: center; padding: 32px; color: var(--text-dim);
+  font-size: 13px; border-top: 1px solid var(--border); margin-top: 48px;
+}
+.footer a { color: var(--accent); text-decoration: none; }
+
+/* ===== 滚动条 ===== */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #aaa; }
+.log-body::-webkit-scrollbar-thumb { background: #444; }
+.log-body::-webkit-scrollbar-thumb:hover { background: #555; }
+
+/* ===== 加载动画 ===== */
+.loader {
+  display: inline-block; width: 20px; height: 20px;
+  border: 2px solid var(--accent-light); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- ===== 顶部导航 ===== -->
+<nav class="navbar">
+  <a href="#" class="nav-brand">
+    <span class="nav-logo">Better CMD</span>
+    <span>fft Studio</span>
+  </a>
+  <div class="nav-links">
+    <button id="btnLang">EN</button>
+    <button id="btnAbout" class="btn-primary">关于</button>
+  </div>
+</nav>
+
+<!-- ===== Hero 区 ===== -->
+<section class="hero">
+  <h1 id="heroTitle">专注技术，用心做事</h1>
+  <p id="heroDesc">Better CMD 是一款开源的 Windows 命令行增强工具，提供更友好的界面、丰富的快捷命令与插件支持，让终端操作更高效。</p>
+  <div class="hero-stats">
+    <div class="stat"><div class="stat-num" id="statCmd">0</div><div class="stat-label" id="statCmdLabel">内置命令</div></div>
+    <div class="stat"><div class="stat-num">10</div><div class="stat-label" id="statCatLabel">功能分类</div></div>
+    <div class="stat"><div class="stat-num">2</div><div class="stat-label" id="statLangLabel">双语支持</div></div>
+  </div>
+</section>
+
+<!-- ===== 命令区 ===== -->
+<div class="container">
+  <section class="section">
+    <h2 class="section-title" id="cmdTitle">命令列表</h2>
+    <p class="section-sub" id="cmdSub">点击卡片执行命令</p>
+
+    <!-- 分类标签 -->
+    <div class="category-tabs" id="categoryTabs"></div>
+
+    <!-- 命令卡片网格 -->
+    <div class="cmd-grid" id="cmdGrid"></div>
+
+    <!-- 日志面板（可拉伸） -->
+    <div class="log-panel" id="logPanel" style="height: 500px;">
+      <div class="log-resize-handle" id="logResizeHandle"></div>
+      <div class="log-header">
+        <span id="logTitle">输出日志 / Output Log</span>
+        <button class="log-clear" id="btnClearLog">清空 / Clear</button>
+      </div>
+      <div class="log-body" id="logBody"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ===== 参数对话框 ===== -->
+<div class="modal-overlay" id="paramModal">
+  <div class="modal">
+    <h3 id="modalTitle">参数输入</h3>
+    <p id="modalDesc">请输入命令参数</p>
+    <div id="modalFields"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="btnCancel">取消</button>
+      <button class="btn-run" id="btnRun">执行</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 页脚 ===== -->
+<footer class="footer">
+  <p>Better CMD v26.10.2 &mdash; <a href="https://fgame12.netlify.app">fft Studio</a> &middot; 科技 · 创新 · 诚实</p>
+</footer>
+
+<script>
+// ===== 全局状态 =====
+let g_categories = [];
+let g_currentCat = 0;
+let g_lang = 'zh';
+let g_pendingCmd = null;
+
+// ===== 文本字典 =====
+const T = {
+  zh: {
+    heroTitle: '专注技术，用心做事',
+    heroDesc: 'Better CMD 是一款开源的 Windows 命令行增强工具，提供更友好的界面、丰富的快捷命令与插件支持，让终端操作更高效。',
+    statCmd: '内置命令', statCat: '功能分类', statLang: '双语支持',
+    cmdTitle: '命令列表', cmdSub: '点击卡片执行命令',
+    logTitle: '输出日志 / Output Log', clearLog: '清空 / Clear',
+    modalTitle: '参数输入', modalDesc: '请输入命令参数',
+    run: '执行', cancel: '取消', about: '关于',
+    aboutText: 'Better CMD v26.10.2\nfft Studio - Fungame Craft 总项目组\n\n开源命令行增强工具',
+    ready: '就绪 / Ready', executed: '已执行: ', optional: '可选'
+  },
+  en: {
+    heroTitle: 'Focus on Technology, Work with Heart',
+    heroDesc: 'Better CMD is an open-source Windows command-line enhancement tool with a friendlier interface, rich quick commands and plugin support for more efficient terminal operations.',
+    statCmd: 'Built-in', statCat: 'Categories', statLang: 'Bilingual',
+    cmdTitle: 'Command List', cmdSub: 'Click a card to execute',
+    logTitle: '输出日志 / Output Log', clearLog: '清空 / Clear',
+    modalTitle: 'Parameters', modalDesc: 'Enter command parameters',
+    run: 'Run', cancel: 'Cancel', about: 'About',
+    aboutText: 'Better CMD v26.10.2\nfft Studio - Fungame Craft\n\nOpen-source command-line tool',
+    ready: '就绪 / Ready', executed: 'Executed: ', optional: 'optional'
+  }
+};
+function t(key) { return T[g_lang][key] || key; }
+
+// ===== 初始化 =====
+async function init() {
+  // 加载命令数据
+  try {
+    const resp = await fetch('/api/commands');
+    g_categories = await resp.json();
+    renderCategories();
+    if (g_categories.length > 0) renderCommands(0);
+    updateStats();
+    log(t('ready'));
+  } catch (e) {
+    log('Error: ' + e.message, 'error');
+  }
+}
+
+// ===== 渲染分类标签 =====
+function renderCategories() {
+  const container = document.getElementById('categoryTabs');
+  container.innerHTML = '';
+  g_categories.forEach((cat, i) => {
+    const tab = document.createElement('button');
+    tab.className = 'category-tab' + (i === 0 ? ' active' : '');
+    tab.textContent = cat.icon + ' ' + cat.name;
+    tab.onclick = () => {
+      document.querySelectorAll('.category-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      renderCommands(i);
+      g_currentCat = i;
+    };
+    container.appendChild(tab);
+  });
+}
+
+// ===== 渲染命令卡片 =====
+function renderCommands(catIdx) {
+  if (catIdx < 0 || catIdx >= g_categories.length) return;
+  const cat = g_categories[catIdx];
+  const grid = document.getElementById('cmdGrid');
+  grid.innerHTML = '';
+
+  cat.commands.forEach((cmd, i) => {
+    const card = document.createElement('div');
+    card.className = 'cmd-card';
+    card.innerHTML = `<div class="cmd-card-name">${cmd.name}</div><div class="cmd-card-desc">${cmd.desc}</div>`;
+    card.onclick = () => onCmdClick(catIdx, i);
+    grid.appendChild(card);
+  });
+}
+
+// ===== 命令点击：检查参数 =====
+function onCmdClick(catIdx, cmdIdx) {
+  const cmd = g_categories[catIdx].commands[cmdIdx];
+  if (!cmd.params || cmd.params.length === 0) {
+    // 无参数，直接执行
+    executeCommand(cmd.name, []);
+  } else {
+    // 有参数，弹出对话框
+    showParamDialog(catIdx, cmdIdx);
+  }
+}
+
+// ===== 参数对话框 =====
+function showParamDialog(catIdx, cmdIdx) {
+  const cmd = g_categories[catIdx].commands[cmdIdx];
+  g_pendingCmd = { catIdx, cmdIdx, name: cmd.name };
+
+  document.getElementById('modalTitle').textContent = cmd.name;
+  document.getElementById('modalDesc').textContent = cmd.desc;
+
+  const fieldsDiv = document.getElementById('modalFields');
+  fieldsDiv.innerHTML = '';
+  cmd.params.forEach(p => {
+    const field = document.createElement('div');
+    field.className = 'modal-field';
+    const optTag = p.optional ? ` <span class="opt">(${t('optional')})</span>` : '';
+    field.innerHTML = `
+      <label>${p.label}${optTag}</label>
+      ${(p.options && p.options.length > 0) ? buildSelect(p) : `<input type="text" id="param_${p.key}" placeholder="${p.placeholder || ''}">`}
+    `;
+    fieldsDiv.appendChild(field);
+  });
+
+  document.getElementById('paramModal').classList.add('active');
+}
+
+function buildSelect(p) {
+  const opts = p.options.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+  return `<select id="param_${p.key}">${opts}</select>`;
+}
+
+// ===== 执行命令 =====
+async function executeCommand(cmdName, params) {
+  log(`>>> ${cmdName} ${params.map(p => p.key + '=' + p.value).join(' ')}`, 'cmd');
+  try {
+    const resp = await fetch('/api/execute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd: cmdName, params: params })
+    });
+    const result = await resp.json();
+    if (result.output) log(result.output);
+    if (result.error) log(result.error, 'error');
+  } catch (e) {
+    log('Error: ' + e.message, 'error');
+  }
+}
+
+// ===== 日志输出 =====
+function log(text, cls = '') {
+  const body = document.getElementById('logBody');
+  const line = document.createElement('div');
+  line.className = 'log-line' + (cls ? ' ' + cls : '');
+  line.textContent = text;
+  body.appendChild(line);
+  body.scrollTop = body.scrollHeight;
+}
+
+// ===== 统计数字 =====
+function updateStats() {
+  const total = g_categories.reduce((s, c) => s + c.commands.length, 0);
+  animateNumber('statCmd', total);
+}
+
+function animateNumber(id, target) {
+  const el = document.getElementById(id);
+  let cur = 0;
+  const step = Math.ceil(target / 30);
+  const timer = setInterval(() => {
+    cur += step;
+    if (cur >= target) { cur = target; clearInterval(timer); }
+    el.textContent = cur;
+  }, 30);
+}
+
+// ===== 事件绑定 =====
+document.getElementById('btnClearLog').onclick = () => {
+  document.getElementById('logBody').innerHTML = '';
+};
+document.getElementById('btnCancel').onclick = () => {
+  document.getElementById('paramModal').classList.remove('active');
+  g_pendingCmd = null;
+};
+document.getElementById('btnRun').onclick = () => {
+  if (!g_pendingCmd) return;
+  const cmd = g_categories[g_pendingCmd.catIdx].commands[g_pendingCmd.cmdIdx];
+  const params = cmd.params.map(p => ({
+    key: p.key,
+    value: document.getElementById('param_' + p.key).value
+  }));
+  document.getElementById('paramModal').classList.remove('active');
+  executeCommand(g_pendingCmd.name, params);
+  g_pendingCmd = null;
+};
+document.getElementById('btnLang').onclick = () => {
+  g_lang = (g_lang === 'zh') ? 'en' : 'zh';
+  document.getElementById('btnLang').textContent = (g_lang === 'zh') ? 'EN' : '中文';
+  updateLang();
+  renderCategories();
+  renderCommands(g_currentCat);
+};
+document.getElementById('btnAbout').onclick = () => {
+  alert(t('aboutText'));
+};
+
+function updateLang() {
+  document.getElementById('heroTitle').textContent = t('heroTitle');
+  document.getElementById('heroDesc').textContent = t('heroDesc');
+  document.getElementById('statCmdLabel').textContent = t('statCmd');
+  document.getElementById('statCatLabel').textContent = t('statCat');
+  document.getElementById('statLangLabel').textContent = t('statLang');
+  document.getElementById('cmdTitle').textContent = t('cmdTitle');
+  document.getElementById('cmdSub').textContent = t('cmdSub');
+  document.getElementById('logTitle').textContent = t('logTitle');
+  document.getElementById('btnClearLog').textContent = t('clearLog');
+  document.getElementById('modalTitle').textContent = t('modalTitle');
+  document.getElementById('modalDesc').textContent = t('modalDesc');
+  document.getElementById('btnRun').textContent = t('run');
+  document.getElementById('btnCancel').textContent = t('cancel');
+  document.getElementById('btnAbout').textContent = t('about');
+}
+
+// ===== 日志面板拉伸 =====
+(function() {
+  const handle = document.getElementById('logResizeHandle');
+  const panel = document.getElementById('logPanel');
+  let isDragging = false;
+  let startY = 0;
+  let startHeight = 0;
+
+  handle.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    startY = e.clientY;
+    startHeight = panel.offsetHeight;
+    document.body.style.cursor = 'ns-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const dy = startY - e.clientY;  // 向上拖增大
+    let newH = startHeight + dy;
+    if (newH < 150) newH = 150;      // 最小 150px
+    if (newH > 1500) newH = 1500;    // 最大 1500px
+    panel.style.height = newH + 'px';
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (isDragging) {
+      isDragging = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    }
+  });
+})();
+
+// ===== 启动 =====
+init();
+</script>
+</body>
+</html>
