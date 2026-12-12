@@ -160,7 +160,7 @@ g++ -std=c++17 -mwindows -O2 -static -static-libstdc++ -static-libgcc bcmd.cpp b
 **fft 工作室 - Fungame Craft 总项目组**
 fft Studio - Fungame Craft Main Project Group
 
-🌐 <https://fgame12.netlify.app>
+🌐 <https://fgame.traesite.cn>
 
 ---
 
