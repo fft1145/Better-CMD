@@ -9,7 +9,7 @@
 
 **版本 / Version:** `v26.10.2`
 
-<https://fgame12.netlify.app>
+<https://bcmd26.traesite.cn>
 
 </div>
 
