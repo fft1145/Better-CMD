@@ -1,0 +1,8 @@
+.vscode
+.idea
+build/
+*.exe
+*.res
+*.o
+log/
+BP.cog/

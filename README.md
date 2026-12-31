@@ -57,68 +57,54 @@ Better CMD ships with **100+ commands** covering files, networking, system, proc
 
 ---
 
-## 🔐 授权与防盗版机制 / Authorization & Anti-Piracy
-
-**中文**
-
-本程序**必须先运行前置文件 `bcmd_prerequisite_files.exe`**，再启动主程序 `bcmd.exe`：
-
-1. 前置文件读取本机 IP + 当日日期，生成一个**随机密钥**并写入本地 `miyao.txt`；
-2. 密钥格式为 `fftstudio-fgamecc-<日期>-<随机段>-<IP>`；
-3. 程序退出 / 窗口关闭 / Ctrl+C 时自动删除该密钥文件；
-4. 密钥同时存于**服务端**，主程序启动时联网校验；
-5. 密钥每次随机生成，作者本人亦无法预知；作者持有的「万能密钥」仅在其 IP 下生效。
-
-> 因此**请勿尝试解包逆向**——没有合法密钥将无法通过校验。
-
-**English**
-
-You **must run the prerequisite file `bcmd_prerequisite_files.exe` first**, then launch the main program `bcmd.exe`:
-
-1. The prerequisite reads the local IP + the current date, generates a **random key**, and writes it to a local file `miyao.txt`;
-2. The key format is `fftstudio-fgamecc-<date>-<random>-<IP>`;
-3. The key file is automatically deleted when the program exits / the window closes / on Ctrl+C;
-4. The key is also stored **server-side**, and the main program verifies it online at startup;
-5. The key is regenerated randomly each time — even the author cannot predict it. The author's "master key" only works under the author's IP.
-
-> Therefore **do NOT attempt to unpack or reverse-engineer** the files — without a valid key, verification will fail.
-
----
-
 ## 📁 目录结构 / Directory Structure
 
 ```text
-BetterCMD/
-├── bcmd.cpp / bcmd.exe / bcmd.rc / bcmd.res / bcmd.ico   # 主程序源码与可执行文件 / Main source & executable
-├── build_main.bat                                        # 主程序编译脚本 / Build script for main program
-├── gui.html                                              # Web 界面 / Web UI (no recompile needed)
-├── miyao.txt                                             # 运行时生成的密钥文件 / Runtime-generated key file
-├── .vscode/                                              # 编辑器配置 / Editor config
-├── BetterCMD/project/
-│   ├── bcmd_prerequisite_files.cpp / .exe                # 前置文件：生成随机密钥 / Prerequisite: generates the key
-│   └── ...
-└── 使用教程/                                              # 中文版 / English 使用说明 · Tutorials (ZH / EN)
+.
+├── README.md
+├── .gitignore
+├── .gitattributes
+├── assets/
+│   ├── bcmd.ico            # 图标资源 / Icon resource
+│   ├── bcmd.rc             # 资源脚本 / Resource script
+│   └── gui.html            # Web 界面 / Web UI
+├── docs/
+│   └── tutorial.rar        # 使用说明与视频教程 / Tutorials (ZH / EN)
+├── scripts/
+│   └── build.bat           # 编译脚本 / Build script
+├── src/
+│   └── bcmd.cpp            # 主程序源码 / Main source
+└── build/                  # 构建产物（git 忽略）/ Build output (ignored)
+    ├── bcmd.exe
+    ├── bcmd.res
+    └── gui.html
 ```
 
 ---
 
 ## 🛠️ 编译方式 / Build (MinGW / MSYS2)
 
-```bash
-# 前置文件 / Prerequisite
-g++ -std=c++17 -static -O2 bcmd_prerequisite_files.cpp -o bcmd_prerequisite_files.exe
+```bat
+scripts\build.bat
+```
 
-# 主程序 / Main program
-g++ -std=c++17 -mwindows -O2 -static -static-libstdc++ -static-libgcc bcmd.cpp bcmd.res -o bcmd.exe \
-    -lws2_32 -liphlpapi -lpsapi -lwinhttp -lshlwapi -lwinmm -lcomctl32 \
+或手动执行（在仓库根目录 / from the repository root）：
+
+```bash
+mkdir -p build
+windres -I assets assets/bcmd.rc -O coff -o build/bcmd.res
+
+g++ -std=c++17 -mwindows -O2 -static -static-libstdc++ -static-libgcc src/bcmd.cpp build/bcmd.res -o build/bcmd.exe \
+    -finput-charset=UTF-8 -fexec-charset=UTF-8 \
+    -lws2_32 -liphlpapi -lpsapi -lshlwapi -lwinmm -lcomctl32 \
     -lgdi32 -luser32 -ladvapi32 -lshell32 -lpowrprof -lwtsapi32 -ldwmapi
 ```
 
-- **中文**：调试时去掉 `-mwindows` 即可看到控制台输出。日志位于 `logs/bcmd_gui.log`。
-- **English**: Remove `-mwindows` for debugging to see console output. Logs are written to `logs/bcmd_gui.log`.
+- **中文**：调试时去掉 `-mwindows` 即可看到控制台输出。日志位于 exe 目录的 `log/bcmd.log`（即 `build/log/bcmd.log`）。
+- **English**: Remove `-mwindows` for debugging to see console output. Logs are written to `log/bcmd.log` next to the exe (`build/log/bcmd.log`).
 
-> 💡 修改 `gui.html` 无需重新编译 exe——它是独立文件，放在 exe 同目录即可。
-> 💡 Editing `gui.html` needs no recompile — it is a standalone file placed next to the exe.
+> 💡 修改 `assets/gui.html` 后重新运行 `scripts\build.bat`（或手动复制到 `build/`，即 exe 同目录）即可，无需重新编译 exe。
+> 💡 Editing `assets/gui.html` needs no recompile — rerun `scripts\build.bat` (or copy it next to the exe in `build/`).
 
 ---
 
@@ -126,23 +112,21 @@ g++ -std=c++17 -mwindows -O2 -static -static-libstdc++ -static-libgcc bcmd.cpp b
 
 **中文**
 
-1. 先运行 `bcmd_prerequisite_files.exe` 获取密钥；
-2. 再运行 `bcmd.exe` 启动主程序；
-3. 选择运行模式：
+1. 运行 `build\bcmd.exe` 启动主程序；
+2. 选择运行模式：
    - **传统控制台**：输入命令（如 `help`）即可；
    - **Win32 GUI**：点选按钮执行常用命令；
    - **Web 界面**：在浏览器中操作，操作实时同步到本地电脑；
-4. 输入 `help` 查看全部命令，或直接点击界面按钮操作。
+3. 输入 `help` 查看全部命令，或直接点击界面按钮操作。
 
 **English**
 
-1. Run `bcmd_prerequisite_files.exe` first to obtain the key;
-2. Then run `bcmd.exe` to launch the main program;
-3. Choose a mode:
+1. Run `build\bcmd.exe` to launch the main program;
+2. Choose a mode:
    - **Console**: just type a command (e.g. `help`);
    - **Win32 GUI**: click buttons to run common commands;
    - **Web UI**: operate in the browser, actions sync to your local machine in real time;
-4.类型`help` to list all commands, or simply click the UI buttons.
+3. Type `help` to list all commands, or simply click the UI buttons.
 
 ---
 
@@ -166,5 +150,5 @@ fft Studio - Fungame Craft Main Project Group
 
 ## 📜 许可 / License
 
-- **中文**：本项目为开源软件。
-- **English**: This is open-source software.
+本项目未声明开源许可证，源代码仅供学习与参考。
+This project does not declare an open-source license; the source is provided for study and reference.
