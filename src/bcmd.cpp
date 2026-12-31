@@ -2,14 +2,18 @@
  Better CMD Ultimate v26.10.2 - 控制台 + GUI 按钮界面
 ================================================================
  开发团队 : fft工作室 - Fungame Craft总项目组
- 编译命令 :
-   g++ -std=c++17 -mwindows -static -O2 -m64 bcmd.cpp -o bcmd.exe
-       -lws2_32 -liphlpapi -lpsapi -lwinhttp -lshlwapi -lwinmm -lcomctl32
+ 编译方式 : 在仓库根目录运行 scripts\build.bat
+   产物   : build\bcmd.exe、build\bcmd.res、build\gui.html
+   手动编译 :
+     windres -I assets assets\bcmd.rc -O coff -o build\bcmd.res
+     g++ -std=c++17 -mwindows -O2 -static -static-libstdc++ -static-libgcc
+         src\bcmd.cpp build\bcmd.res -o build\bcmd.exe -finput-charset=UTF-8 -fexec-charset=UTF-8
+         -lws2_32 -liphlpapi -lpsapi -lshlwapi -lwinmm -lcomctl32
+         -lgdi32 -luser32 -ladvapi32 -lshell32 -lpowrprof -lwtsapi32 -ldwmapi
 
    如果要看控制台输出（调试用），去掉 -mwindows 参数即可。
 
  日志位置 : log/bcmd.log （相对 exe 所在目录，启动时询问是否保存）
- 密钥位置 : miyao.txt （相对 exe 所在目录）
 ================================================================
 
 
@@ -23,11 +27,8 @@
       ambiguous" 错误。
    2. winsock2.h 必须在 windows.h 之前包含，否则会与 windows.h 拉入的
       winsock1 冲突。
-   3. 不再包含 <wininet.h>，因为它与 <winhttp.h> 在 INTERNET_SCHEME /
-      HTTP_VERSION_INFO / URL_COMPONENTS 等类型上冲突。
 ================================================================
 */
-#ifdef _WIN32
 // 这些宏必须在 windows.h 之前定义
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -48,24 +49,17 @@
 #include <iphlpapi.h>
 #include <tlhelp32.h>
 #include <psapi.h>
-#include <winreg.h>
 #include <shellapi.h>
-#include <winhttp.h>
 #include <powrprof.h>
 #include <wtsapi32.h>
-#include <aclapi.h>
-#include <sddl.h>
 #include <mmsystem.h>
 #include <shlwapi.h>
 #include <dwmapi.h>
-#include <conio.h>
 #include <richedit.h>
-// 注意：不再 #include <wininet.h>，它与 <winhttp.h> 的类型定义冲突
 // 注意：#pragma comment(lib, ...) 是 MSVC 专用，MinGW GCC 会忽略，
 //       必须在编译命令行用 -l 显式链接（见文件头注释的编译命令）。
 #define POPEN _popen
 #define PCLOSE _pclose
-#endif // _WIN32
 
 // C++ 标准库头文件（必须在 windows.h 之后，避免 std::byte / ::byte 歧义）
 #include <iostream>
@@ -99,24 +93,6 @@
 
 using namespace std;
 namespace fs = std::filesystem;
-
-#ifndef _WIN32
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <unistd.h>
-#include <sys/stat.h>
-#include <dirent.h>
-#include <pwd.h>
-#include <grp.h>
-#include <fcntl.h>
-#include <termios.h>
-#include <utime.h>
-#include <ifaddrs.h>
-#define POPEN popen
-#define PCLOSE pclose
-#endif
 
 #define VERSION "26.10.2"
 #define BP_FOLDER "BP.cog"
@@ -220,7 +196,7 @@ public:
         dict["no_match"]      = {"不匹配", "No match"};
         dict["bad_regex"]     = {"无效正则", "Invalid regex"};
         dict["need_ps"]       = {"需要 powershell", "PowerShell required"};
-        dict["win_only"]      = {"仅 Windows 支持", "Windows only"};
+
         dict["write_fail"]    = {"无法写: ", "Cannot write: "};
         dict["open_fail2"]    = {"打开失败: ", "Cannot open: "};
         dict["enc_done"]      = {"已加密 -> ", "Encrypted -> "};
@@ -411,8 +387,8 @@ public:
         dict["gui_lang_menu"]   = {"切换语言 / Switch language", "Switch language"};
         dict["gui_about_menu"]  = {"关于 / About", "About"};
         dict["gui_about"]      = {"关于", "About"};
-        dict["gui_about_desc"] = {"开源命令行增强工具\n fft Studio",
-                                   "Open-source command-line tool\n fft Studio"};
+        dict["gui_about_desc"] = {"命令行增强工具\n fft Studio",
+                                   "Command-line tool\n fft Studio"};
         dict["gui_input_title"] = {"参数输入", "Parameters"};
         dict["gui_ok"]          = {"执行", "Run"};
         dict["gui_cancel"]      = {"取消", "Cancel"};
@@ -424,12 +400,6 @@ public:
         dict["gui_cancelled"]   = {"已取消", "Cancelled"};
         dict["gui_count_fmt"]   = {"  共 ", "  "};
         dict["gui_count_unit"]  = {" 个功能", " commands"};
-        dict["gui_startup_err"] = {"需要管理员权限才能运行 Better CMD。\n请右键选择「以管理员身份运行」。",
-                                    "Better CMD requires administrator privileges.\nPlease right-click and choose 'Run as administrator'."};
-        dict["gui_no_admin_title"] = {"权限不足", "Insufficient privileges"};
-        dict["gui_key_fail"]    = {"密钥验证失败！\n\n密钥文件：miyao.txt",
-                                    "Key verification failed!\n\nKey file: miyao.txt"};
-        dict["gui_key_title"]   = {"Better CMD - 密钥验证失败", "Better CMD - Key verification failed"};
         dict["gui_mode_title"]  = {"Better CMD v", "Better CMD v"};
         dict["gui_mode_msg"]    = {"请选择启动模式：\n\n"
                                     "【是】Web 界面（浏览器中操作，推荐）\n"
@@ -581,24 +551,17 @@ string exec(const char* cmd) {
     if (!pipe) return "";
     while (fgets(buf.data(), buf.size(), pipe.get())) res += buf.data();
     // 命令输出为系统 ANSI 编码（中文 Windows 为 GBK），统一转为 UTF-8
-#ifdef _WIN32
     res = cpToUtf8(res, CP_ACP);
-#endif
     return res;
 }
 string join(const vector<string>& v, const string& sep = " ") {
     string r; for (auto& s : v) { if (!r.empty()) r += sep; r += s; } return r;
 }
 bool cmd_exists(const string& cmd) {
-#ifdef _WIN32
     string q = "where " + cmd + " >nul 2>nul";
-#else
-    string q = "which " + cmd + " >/dev/null 2>&1";
-#endif
     return system(q.c_str()) == 0;
 }
 bool isAdmin() {
-#ifdef _WIN32
     BOOL admin = FALSE; PSID g = NULL;
     SID_IDENTIFIER_AUTHORITY ntAuth = SECURITY_NT_AUTHORITY;
     if (AllocateAndInitializeSid(&ntAuth, 2, SECURITY_BUILTIN_DOMAIN_RID,
@@ -607,9 +570,6 @@ bool isAdmin() {
         FreeSid(g);
     }
     return admin == TRUE;
-#else
-    return geteuid() == 0;
-#endif
 }
 
 // 安全获取环境变量（避免返回 NULL 拼接导致崩溃）
@@ -744,21 +704,12 @@ void writeConfig(const string& key, const string& value) {
 string proxyAddr;
 void setProxyEnv(const string& addr) {
     proxyAddr = addr;
-#ifdef _WIN32
     _putenv(("http_proxy=" + addr).c_str());
     _putenv(("https_proxy=" + addr).c_str());
-#else
-    setenv("http_proxy", addr.c_str(), 1);
-    setenv("https_proxy", addr.c_str(), 1);
-#endif
 }
 void unsetProxyEnv() {
     proxyAddr.clear();
-#ifdef _WIN32
     _putenv("http_proxy="); _putenv("https_proxy=");
-#else
-    unsetenv("http_proxy"); unsetenv("https_proxy");
-#endif
 }
 
 unordered_map<string, string> aliases;
@@ -858,23 +809,15 @@ void cmd_cls()  { system("cls"); }
 void cmd_date() { auto t = time(nullptr); cout << put_time(localtime(&t), "%Y-%m-%d") << endl; }
 void cmd_time() { auto n = chrono::system_clock::now(); time_t t = chrono::system_clock::to_time_t(n); cout << put_time(localtime(&t), "%H:%M:%S") << endl; }
 void cmd_ver()  { cout << "Better CMD v" VERSION << endl; }
-#ifdef _WIN32
 void cmd_title(const vector<string>& a) { if (!a.empty()) SetConsoleTitleW(utf8ToWide(join(a)).c_str()); }
-#else
-void cmd_title(const vector<string>&) {}
-#endif
 void cmd_color(const vector<string>& a) {
     // Windows color 命令需要一个 2 位十六进制参数（如 0A），允许 1 或 2 个 token
-#ifdef _WIN32
     if (a.empty()) { system("color"); return; }
     string arg = a.size() >= 2 ? (a[0] + a[1]) : a[0];
     if (arg.size() < 2 || isxdigit((unsigned char)arg[0]) == 0 || isxdigit((unsigned char)arg[1]) == 0) {
         cout << Lang::t("use_color") << endl; return;
     }
     system(("color " + arg).c_str());
-#else
-    cout << "[color] " << Lang::t("win_only") << endl;
-#endif
 }
 void cmd_find(const vector<string>& a)  { if (a.size() >= 2) { string p = a[0]; ifstream f(a[1]); if (!f) { cout << Lang::t("open_fail") << a[1] << endl; return; } string l; while (getline(f, l)) if (l.find(p) != string::npos) cout << l << endl; } }
 void cmd_more(const vector<string>& a)  { if (!a.empty()) { ifstream f(a[0]); if (!f) { cout << Lang::t("open_fail") << a[0] << endl; return; } string l; int n = 0; while (getline(f, l)) { cout << l << endl; if (++n % 20 == 0) { cout << "--More--"; cin.get(); } } } }
@@ -911,7 +854,6 @@ void cmd_vol()        { cout << exec("vol"); }
 void cmd_ping_enhanced(const vector<string>& a, map<string, string>& f) {
     string t = a.empty() ? "127.0.0.1" : a[0];
     string cmd = "ping ";
-#ifdef _WIN32
     if (f.count("-t")) cmd += "-t ";
     else {
         int n = 4;
@@ -929,7 +871,6 @@ void cmd_ping_enhanced(const vector<string>& a, map<string, string>& f) {
         try { (void)stoi(f["-w"]); } catch (...) { cout << Lang::t("invalid_arg") << "-w: " << f["-w"] << endl; return; }
         cmd += "-w " + f["-w"] + " ";
     }
-#endif
     if (f.count("-4")) cmd += "-4 ";
     if (f.count("-6")) cmd += "-6 ";
     cmd += t;
@@ -975,21 +916,11 @@ void f_base64(const vector<string>& a, map<string, string>& f) {
     // 通过临时文件传参，避免 PowerShell 引号注入；同时避免命令行长度限制
     string tmp = envOr("TEMP", "/tmp") + "\\bcmd_b64.txt";
     ofstream(tmp, ios::binary).write(text.data(), (streamsize)text.size());
-#ifdef _WIN32
     if (enc) {
         cout << exec(("powershell -NoProfile -Command \"$t=Get-Content -Raw -LiteralPath '" + tmp + "'; [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t))\"").c_str());
     } else {
         cout << exec(("powershell -NoProfile -Command \"[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content -Raw -LiteralPath '" + tmp + "')))\"").c_str());
     }
-#else
-    // 非 Windows：尝试 openssl，失败提示安装
-    if (enc) cout << exec(("openssl base64 -in \"" + tmp + "\"").c_str());
-    else {
-        // 解码：openssl base64 -d（注意：输出可能含换行）
-        string out = exec(("openssl base64 -d -in \"" + tmp + "\"").c_str());
-        cout << out;
-    }
-#endif
     error_code ec; fs::remove(tmp, ec);
 }
 void f_md5(const vector<string>& a) { if (!a.empty()) cout << exec(("certutil -hashfile \"" + a[0] + "\" MD5").c_str()); }
@@ -1109,7 +1040,6 @@ void f_portscan(const vector<string>& a) {
 }
 void f_procmon() { cout << exec("tasklist"); }
 void f_clip(const vector<string>& a) {
-#ifdef _WIN32
     if (a.empty()) cout << exec("powershell -NoProfile -Command Get-Clipboard");
     else {
         // 通过临时文件传参，避免引号注入
@@ -1118,9 +1048,6 @@ void f_clip(const vector<string>& a) {
         system(("clip < \"" + tmp + "\"").c_str());
         error_code ec; fs::remove(tmp, ec);
     }
-#else
-    cout << "[clip] " << Lang::t("win_only") << endl;
-#endif
 }
 void f_sysmon() { cout << exec("powershell -NoProfile -Command \"Get-Counter '\\Processor(_Total)\\% Processor Time'\""); }
 void f_diskusage() { cout << exec("wmic logicaldisk get size,freespace,caption"); }
@@ -1202,14 +1129,10 @@ void f_sendmail(const vector<string>& a, map<string, string>& f) {
 }
 void f_chat(const vector<string>& a) {
     if (a.size() < 2) { cout << Lang::t("use_chat") << endl; return; }
-#ifdef _WIN32
     // Windows 10/11 默认无 telnet，优先尝试 telnet，失败提示启用或用 PuTTY
     if (cmd_exists("telnet")) { system(("start cmd /k telnet " + a[0] + " " + a[1]).c_str()); return; }
     if (cmd_exists("putty")) { system(("start putty telnet://" + a[0] + ":" + a[1]).c_str()); return; }
     cout << Lang::t("no_telnet") << endl;
-#else
-    cout << exec(("telnet " + a[0] + " " + a[1]).c_str());
-#endif
 }
 void f_scicalc(const vector<string>& a) { if (!a.empty()) cout << exec(("powershell -NoProfile -Command \"" + join(a, "") + "\"").c_str()); }
 void f_convert(const vector<string>& a) {
@@ -1323,11 +1246,7 @@ void cmd_ide(const vector<string>& a) {
     if (a.empty()) { string i = getIDE(); if (i.empty()) cout << Lang::t("no_ide") << endl; else cout << Lang::t("cur_ide") << i << endl; }
     else if (a[0] == "set") { if (a.size() < 2) return; string p = join(vector<string>(a.begin() + 1, a.end()), " "); writeConfig("IDE", p); cout << Lang::t("ide_set") << p << endl; }
 }
-#ifdef _WIN32
 void cmd_edit(const vector<string>& a) { if (a.empty()) return; string i = getIDE(); if (i.empty()) { cout << Lang::t("no_ide") << endl; return; } for (auto& f : a) ShellExecuteA(NULL, "open", i.c_str(), f.c_str(), NULL, SW_SHOWNORMAL); }
-#else
-void cmd_edit(const vector<string>&) {}
-#endif
 
 // 转义 JSON 字符串内容（处理 "、\、控制字符）
 string jsonEscape(const string& s) {
@@ -1505,10 +1424,19 @@ void cmd_picture(const vector<string>& a, map<string, string>& f) {
  第十三部分：提示符系统
 ================================================================
 */
-string currentPrompt = "BCMD> ";
-string promptText = "BCMD";
+string currentDirPrompt() {
+    error_code ec;
+    fs::path p = fs::current_path(ec);
+    if (ec) return "BCMD";
+    auto u8 = p.u8string();
+    return "BCMD " + string(u8.begin(), u8.end());
+}
+
+string currentPrompt = currentDirPrompt() + "> ";
+string promptText = currentDirPrompt();
 vector<tuple<size_t, size_t, string>> promptColors;
 bool promptShowTime = false;
+bool promptCustomText = false;   // /title 自定义文本后不再跟随当前路径
 string promptTimeColor;
 
 unordered_map<string, string> colorNameToAnsi = {
@@ -1534,8 +1462,8 @@ void cmd_title_prompt(const string& input) {
     if (f == string::npos) { cout << Lang::t("use_title") << endl; return; }
     r = r.substr(f);
     if (!r.empty() && r[0] != '-') {
-        if (r.front() == '"') { size_t e = r.find('"', 1); if (e == string::npos) return; promptText = r.substr(1, e - 1); r = r.substr(e + 1); promptColors.clear(); }
-        else { size_t s = r.find(' '); if (s == string::npos) { promptText = r; r.clear(); } else { promptText = r.substr(0, s); r = r.substr(s); } }
+        if (r.front() == '"') { size_t e = r.find('"', 1); if (e == string::npos) return; promptText = r.substr(1, e - 1); promptCustomText = true; r = r.substr(e + 1); promptColors.clear(); }
+        else { size_t s = r.find(' '); if (s == string::npos) { promptText = r; promptCustomText = true; r.clear(); } else { promptText = r.substr(0, s); promptCustomText = true; r = r.substr(s); } }
     }
     while (!r.empty()) {
         size_t s = r.find_first_not_of(" \t"); if (s == string::npos) break; r = r.substr(s);
@@ -1715,43 +1643,14 @@ void init_cmds() {
  第十五部分：控制台输入与主循环
 ================================================================
 */
-#ifdef _WIN32
 string readlineConsole(const string& prompt) {
-    string buf; cout << prompt << flush;
-    while (true) {
-        int c = _getch();
-        if (c == '\r' || c == '\n') { cout << "\n"; return buf; }
-        else if (c == '\b' || c == 127) { if (!buf.empty()) { buf.pop_back(); cout << "\b \b"; } }
-        else if (c == '\t') {
-            if (buf.empty()) continue;
-            vector<pair<string, string>> matches;
-            for (auto& [cmd, _] : cmds) if (cmd.find(buf) == 0) matches.push_back({ cmd, cmdDesc.count(cmd) ? cmdDesc[cmd] : "" });
-            for (auto& [al, _] : aliases) if (al.find(buf) == 0) matches.push_back({ al, Lang::t("alias_mark") });
-            if (matches.empty()) cout << '\a';
-            else if (matches.size() == 1) {
-                string comp = matches[0].first.substr(buf.size());
-                buf += comp; cout << comp;
-                cout << "\n  " << matches[0].first << " - " << matches[0].second << "\n" << prompt << buf << flush;
-            } else {
-                cout << "\n";
-                for (auto& m : matches) cout << "  " << m.first << " - " << m.second << "\n";
-                cout << prompt << buf << flush;
-            }
-        }
-        else if (c == 3) { cout << "^C\n"; buf.clear(); cout << prompt << flush; }  // Ctrl+C
-        else if (c >= 32 && c <= 126) { buf += (char)c; cout << (char)c << flush; }
-    }
-}
-#else
-string readlineConsole(const string& prompt) {
-    string buf; cout << prompt << flush;
-    getline(cin, buf);
+    cout << prompt << flush;
+    string buf;
+    if (!getline(cin, buf)) return "exit";   // EOF 时退出，避免死循环
     return buf;
 }
-#endif
 
 int consoleMain() {
-#ifdef _WIN32
     // 设置控制台为 UTF-8，确保中文命令输出与 UI 文本正确显示
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
@@ -1760,13 +1659,11 @@ int consoleMain() {
     GetConsoleMode(hOut, &mode);
     mode |= ENABLE_VIRTUAL_TERMINAL_PROCESSING;
     SetConsoleMode(hOut, mode);
-#endif
     Lang::init();
     cout << Lang::t("lang_prompt");
     int ch; cin >> ch; cin.ignore();
     Lang::cur = (ch == 2) ? Lang::EN : Lang::ZH;
     cout << Lang::t("welcome") << endl;
-    promptText = "BCMD"; currentPrompt = promptText + "> ";
     loadAliases();
     string savedProxy = readConfig("proxy");
     if (!savedProxy.empty()) setProxyEnv(savedProxy);
@@ -1774,6 +1671,10 @@ int consoleMain() {
     rebuildCategories();   // 控制台模式也重建分类元数据，便于 help 输出参数语法
     string input;
     while (true) {
+        if (!promptCustomText) {
+            promptText = currentDirPrompt();
+            currentPrompt = getColoredPrompt() + "> ";
+        }
         input = readlineConsole(currentPrompt);
         if (input == "exit") break;
         if (input == "help") { help(); continue; }
@@ -2089,7 +1990,6 @@ void help() {
  第十八部分：GUI 主模块（Win32）
 ================================================================
 */
-#ifdef _WIN32
 
 // 控件 ID
 #define IDC_SIDEBAR      1001
@@ -3095,9 +2995,6 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 
 // ---- Web GUI：HTTP 服务器 + 命令执行 ----
 // 改 HTML 不用重新编译 exe，HTML 文件单独放在 exe 同目录
-#include <sstream>
-#include <winsock2.h>
-#pragma comment(lib, "ws2_32.lib")
 
 // 简单的 HTTP 请求解析
 struct HttpRequest {
@@ -3105,12 +3002,13 @@ struct HttpRequest {
     string path;
     string body;
     map<string, string> headers;
+    bool bad = false;
 };
 
 // 读取一行（以 \r\n 结尾），带超时保护
 static string recvLine(SOCKET s) {
     string line; char c;
-    while (true) {
+    while (line.size() < 8192) {
         int n = recv(s, &c, 1, 0);
         if (n <= 0) break;
         if (c == '\r') {
@@ -3132,8 +3030,24 @@ static bool iequals(const string& a, const string& b) {
     return true;
 }
 
+static string getHeader(const HttpRequest& req, const string& name) {
+    for (const auto& kv : req.headers)
+        if (iequals(kv.first, name)) return kv.second;
+    return "";
+}
+
+// 只接受回环地址的同源请求（防 DNS rebinding / 跨站命令执行）
+static bool isLocalHost(const string& host) {
+    return iequals(host, "127.0.0.1:8421") || iequals(host, "localhost:8421");
+}
+static bool isLocalOrigin(const string& origin) {
+    if (origin.empty()) return true;   // curl 等本机客户端不带 Origin
+    return iequals(origin, "http://127.0.0.1:8421") || iequals(origin, "http://localhost:8421");
+}
+
 // 接收完整 HTTP 请求
 static HttpRequest recvRequest(SOCKET s) {
+    const int kMaxBody = 1024 * 1024;
     HttpRequest req;
     // 请求行
     string line = recvLine(s);
@@ -3149,14 +3063,19 @@ static HttpRequest recvRequest(SOCKET s) {
         size_t p = line.find(':');
         if (p != string::npos) {
             string key = line.substr(0, p);
-            string val = line.substr(p + 2);
+            for (auto& ch : key) ch = (char)tolower((unsigned char)ch);
+            string val = line.substr(p + 1);
+            size_t vs = val.find_first_not_of(" \t");
+            val = (vs == string::npos) ? "" : val.substr(vs);
             req.headers[key] = val;
-            // 不区分大小写匹配 Content-Length
-            if (iequals(key, "Content-Length")) contentLen = atoi(val.c_str());
+            if (key == "content-length") {
+                contentLen = atoi(val.c_str());
+                if (contentLen < 0 || contentLen > kMaxBody) req.bad = true;
+            }
         }
     }
     // body
-    if (contentLen > 0) {
+    if (contentLen > 0 && !req.bad) {
         req.body.resize(contentLen);
         int received = 0;
         while (received < contentLen) {
@@ -3180,12 +3099,12 @@ static void sendAll(SOCKET s, const char* data, int len) {
 
 // 发送 HTTP 响应
 static void sendResponse(SOCKET s, int code, const string& body, const string& contentType = "application/json") {
-    string status = (code == 200) ? "200 OK" : (code == 404 ? "404 Not Found" : "500 Internal Server Error");
+    string status = code == 200 ? "200 OK" :
+                    code == 400 ? "400 Bad Request" :
+                    code == 403 ? "403 Forbidden" :
+                    code == 404 ? "404 Not Found" : "500 Internal Server Error";
     string resp = "HTTP/1.1 " + status + "\r\n"
                   "Content-Type: " + contentType + "; charset=utf-8\r\n"
-                  "Access-Control-Allow-Origin: *\r\n"
-                  "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-                  "Access-Control-Allow-Headers: Content-Type\r\n"
                   "Connection: close\r\n"
                   "Content-Length: " + to_string(body.size()) + "\r\n\r\n" + body;
     sendAll(s, resp.c_str(), (int)resp.size());
@@ -3209,9 +3128,11 @@ static string readHtmlFile() {
 
 // JSON 转义（已在前文定义，此处不再重复）
 
+static mutex g_cmdMutex;   // 串行化命令执行与分类重建（全局状态非线程安全）
+
 // 生成命令列表 JSON
 static string getCommandsJson() {
-    // 重新构建分类（用中文），返回 JSON
+    lock_guard<mutex> lk(g_cmdMutex);
     // 重建分类元数据
     rebuildCategories();
     ostringstream js;
@@ -3275,6 +3196,8 @@ static string executeCmdCapture(const string& cmdName, const vector<pair<string,
         return "Command not found: " + pc.cmd;
     }
 
+    lock_guard<mutex> lk(g_cmdMutex);
+
     // 重定向 cout 捕获输出
     ostringstream captureStream;
     auto* oldBuf = cout.rdbuf();
@@ -3294,60 +3217,104 @@ static string executeCmdCapture(const string& cmdName, const vector<pair<string,
     return captureStream.str();
 }
 
+// 从 JSON 字符串中读取一个 "..." 字符串（支持常见转义）
+static bool readJsonString(const string& s, size_t& pos, string& out) {
+    if (pos >= s.size() || s[pos] != '"') return false;
+    ++pos;
+    out.clear();
+    while (pos < s.size()) {
+        char c = s[pos++];
+        if (c == '"') return true;
+        if (c != '\\') { out += c; continue; }
+        if (pos >= s.size()) return false;
+        char e = s[pos++];
+        switch (e) {
+            case '"': out += '"'; break;
+            case '\\': out += '\\'; break;
+            case '/': out += '/'; break;
+            case 'b': out += '\b'; break;
+            case 'f': out += '\f'; break;
+            case 'n': out += '\n'; break;
+            case 'r': out += '\r'; break;
+            case 't': out += '\t'; break;
+            case 'u': {
+                if (pos + 4 > s.size()) return false;
+                unsigned cp = 0;
+                for (int i = 0; i < 4; ++i) {
+                    char h = s[pos++];
+                    cp <<= 4;
+                    if (h >= '0' && h <= '9') cp += (unsigned)(h - '0');
+                    else if (h >= 'a' && h <= 'f') cp += (unsigned)(h - 'a' + 10);
+                    else if (h >= 'A' && h <= 'F') cp += (unsigned)(h - 'A' + 10);
+                    else return false;
+                }
+                // 仅处理 BMP 字符；代理对不展开（界面参数一般用不到 emoji）
+                if (cp < 0x80) {
+                    out += (char)cp;
+                } else if (cp < 0x800) {
+                    out += (char)(0xC0 | (cp >> 6));
+                    out += (char)(0x80 | (cp & 0x3F));
+                } else {
+                    out += (char)(0xE0 | (cp >> 12));
+                    out += (char)(0x80 | ((cp >> 6) & 0x3F));
+                    out += (char)(0x80 | (cp & 0x3F));
+                }
+                break;
+            }
+            default: return false;
+        }
+    }
+    return false;
+}
+
 // 解析 JSON body 提取 cmd 和 params
+// 格式: {"cmd":"xxx","params":[{"key":"k","value":"v"},...]}
 static pair<string, vector<pair<string,string>>> parseExecBody(const string& body) {
-    // 简单解析，不用 JSON 库
-    // 格式: {"cmd":"xxx","params":[{"key":"k","value":"v"},...]}
     string cmd;
     vector<pair<string,string>> params;
 
-    // 提取 cmd
     size_t p = body.find("\"cmd\"");
     if (p != string::npos) {
-        p = body.find("\"", p + 5);
-        if (p != string::npos) {
-            size_t e = body.find("\"", p + 1);
-            if (e != string::npos) cmd = body.substr(p + 1, e - p - 1);
+        size_t colon = body.find(':', p + 5);
+        if (colon != string::npos) {
+            size_t q = colon + 1;
+            while (q < body.size() && isspace((unsigned char)body[q])) ++q;
+            readJsonString(body, q, cmd);
         }
     }
 
-    // 提取 params 数组
     size_t pp = body.find("\"params\"");
     if (pp != string::npos) {
-        size_t lb = body.find('[', pp);
-        size_t rb = body.find(']', lb);
+        size_t lb = body.find('[', pp + 8);
+        size_t rb = (lb == string::npos) ? string::npos : body.find(']', lb);
         if (lb != string::npos && rb != string::npos) {
-            string arr = body.substr(lb + 1, rb - lb - 1);
-            // 逐个对象解析
-            size_t pos = 0;
-            while (pos < arr.size()) {
-                size_t ob = arr.find('{', pos);
-                if (ob == string::npos) break;
-                size_t oe = arr.find('}', ob);
-                if (oe == string::npos) break;
-                string obj = arr.substr(ob, oe - ob + 1);
-
-                string key, val;
-                // 提取 key
-                size_t k = obj.find("\"key\"");
-                if (k != string::npos) {
-                    k = obj.find("\"", k + 5);
-                    if (k != string::npos) {
-                        size_t ke = obj.find("\"", k + 1);
-                        if (ke != string::npos) key = obj.substr(k + 1, ke - k - 1);
-                    }
+            string pendingKey;
+            size_t pos = lb + 1;
+            while (pos < rb) {
+                if (body[pos] != '"') { ++pos; continue; }
+                size_t after = pos;
+                string field;
+                if (!readJsonString(body, after, field)) { ++pos; continue; }
+                size_t colon = after;
+                while (colon < rb && isspace((unsigned char)body[colon])) ++colon;
+                string val;
+                bool hasVal = false;
+                size_t v = colon;
+                if (colon < rb && body[colon] == ':') {
+                    v = colon + 1;
+                    while (v < rb && isspace((unsigned char)body[v])) ++v;
+                    if (v < rb && body[v] == '"') hasVal = readJsonString(body, v, val);
                 }
-                // 提取 value
-                size_t v = obj.find("\"value\"");
-                if (v != string::npos) {
-                    v = obj.find("\"", v + 7);
-                    if (v != string::npos) {
-                        size_t ve = obj.find("\"", v + 1);
-                        if (ve != string::npos) val = obj.substr(v + 1, ve - v - 1);
+                if (hasVal) {
+                    if (field == "key") pendingKey = val;
+                    else if (field == "value") {
+                        params.push_back({pendingKey, val});
+                        pendingKey.clear();
                     }
+                    pos = v;
+                    continue;
                 }
-                params.push_back({key, val});
-                pos = oe + 1;
+                pos = after;
             }
         }
     }
@@ -3355,8 +3322,8 @@ static pair<string, vector<pair<string,string>>> parseExecBody(const string& bod
 }
 
 // HTTP 服务器主循环（在线程中运行）
-static SOCKET g_httpSocket = INVALID_SOCKET;
-static bool g_httpRunning = false;
+static atomic<SOCKET> g_httpSocket{INVALID_SOCKET};
+static atomic<bool> g_httpRunning{false};
 
 // 处理单个 HTTP 请求（在独立线程中运行）
 static DWORD WINAPI handleClientThread(LPVOID param) {
@@ -3370,9 +3337,13 @@ static DWORD WINAPI handleClientThread(LPVOID param) {
     try {
         HttpRequest req = recvRequest(clientSock);
 
-        // OPTIONS 预检
-        if (req.method == "OPTIONS") {
-            sendResponse(clientSock, 200, "", "text/plain");
+        // 仅接受本机回环地址的同源请求，防 DNS rebinding / 跨站调用
+        string host = getHeader(req, "host");
+        string origin = getHeader(req, "origin");
+        if (!isLocalHost(host) || !isLocalOrigin(origin)) {
+            sendResponse(clientSock, 403, "{\"error\":\"forbidden\"}");
+        } else if (req.bad) {
+            sendResponse(clientSock, 400, "{\"error\":\"bad request\"}");
         } else if (req.method == "GET" && req.path == "/") {
             // 返回 HTML
             string html = readHtmlFile();
@@ -3405,34 +3376,40 @@ static DWORD WINAPI handleClientThread(LPVOID param) {
 
 static DWORD WINAPI httpServerThread(LPVOID) {
     WSADATA wsa;
-    WSAStartup(MAKEWORD(2, 2), &wsa);
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return 1;
 
-    g_httpSocket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (g_httpSocket == INVALID_SOCKET) return 1;
+    SOCKET srv = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (srv == INVALID_SOCKET) {
+        WSACleanup();
+        return 1;
+    }
 
     // 允许端口复用
     BOOL opt = TRUE;
-    setsockopt(g_httpSocket, SOL_SOCKET, SO_REUSEADDR, (char*)&opt, sizeof(opt));
+    setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, (char*)&opt, sizeof(opt));
 
     sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
     addr.sin_port = htons(8421);
 
-    if (bind(g_httpSocket, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
-        closesocket(g_httpSocket);
+    if (bind(srv, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
+        closesocket(srv);
+        WSACleanup();
         return 1;
     }
-    if (listen(g_httpSocket, 10) == SOCKET_ERROR) {
-        closesocket(g_httpSocket);
+    if (listen(srv, 10) == SOCKET_ERROR) {
+        closesocket(srv);
+        WSACleanup();
         return 1;
     }
 
+    g_httpSocket = srv;
     g_httpRunning = true;
     while (g_httpRunning) {
         sockaddr_in client;
         int clientLen = sizeof(client);
-        SOCKET clientSock = accept(g_httpSocket, (sockaddr*)&client, &clientLen);
+        SOCKET clientSock = accept(srv, (sockaddr*)&client, &clientLen);
         if (clientSock == INVALID_SOCKET) break;
 
         // 每个请求在独立线程中处理，不阻塞主循环
@@ -3444,7 +3421,7 @@ static DWORD WINAPI httpServerThread(LPVOID) {
             closesocket(clientSock);
         }
     }
-    closesocket(g_httpSocket);
+    // 监听套接字由 webGuiMain 关闭以解除 accept 阻塞，这里不重复关闭
     WSACleanup();
     return 0;
 }
@@ -3551,8 +3528,8 @@ int webGuiMain() {
 
     // 用户关闭控制窗口 → 停止服务器
     g_httpRunning = false;
-    shutdown(g_httpSocket, SD_BOTH);
-    closesocket(g_httpSocket);
+    SOCKET srv = g_httpSocket.exchange(INVALID_SOCKET);
+    if (srv != INVALID_SOCKET) closesocket(srv);
     WaitForSingleObject(hThread, 2000);
     CloseHandle(hThread);
 
@@ -3631,156 +3608,14 @@ int guiMain() {
     return (int)msg.wParam;
 }
 
-#endif // _WIN32
-
 /*
 ================================================================
  第十九部分：启动器
 ================================================================
 */
-#ifdef _WIN32
-
-/**
- * @brief 生成密钥文件（如果不存在）
- *        密钥格式：fftstudio-fgamecc-YYMMDD－本机IP
- *        （fftstudio=工作室英文名，fgamecc=组织，YYMMDD=6位紧凑日期，－=全角破折号）
- *        位置：exe 所在目录的 miyao.txt
- */
-void generateKey() {
-    char exePath[MAX_PATH] = {0};
-    GetModuleFileNameA(NULL, exePath, MAX_PATH);
-    fs::path exeDir = fs::path(exePath).parent_path();
-    fs::path keyFile = exeDir / "miyao.txt";
-
-    // 获取本机真实 IP（过滤回环 127.0.0.1）
-    string ip = "0.0.0.0";
-    WSADATA wsa;
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) == 0) {
-        char hostname[256] = {0};
-        if (gethostname(hostname, sizeof(hostname)) == 0) {
-            struct addrinfo hints = {0}, *res = NULL;
-            hints.ai_family = AF_INET;
-            if (getaddrinfo(hostname, NULL, &hints, &res) == 0 && res) {
-                struct sockaddr_in* sa = (struct sockaddr_in*)res->ai_addr;
-                char ipBuf[INET_ADDRSTRLEN] = {0};
-                inet_ntop(AF_INET, &sa->sin_addr, ipBuf, sizeof(ipBuf));
-                string candidate = ipBuf;
-                if (candidate != "127.0.0.1" && candidate != "0.0.0.0") {
-                    ip = candidate;
-                }
-                freeaddrinfo(res);
-            }
-        }
-        WSACleanup();
-    }
-
-    // 获取日期（YYMMDD 6位紧凑格式，如 261006）
-    time_t now = time(nullptr);
-    struct tm tmv;
-    localtime_s(&tmv, &now);
-    char dateBuf[16];
-    strftime(dateBuf, sizeof(dateBuf), "%y%m%d", &tmv);
-
-    // 密钥：fftstudio-fgamecc-261006－192.168.1.1（分隔符为全角破折号 U+FF0D）
-    string key = "fftstudio-fgamecc-" + string(dateBuf) + "\xEF\xBC\x8D" + ip;
-    ofstream fout(keyFile);
-    if (fout) { fout << key; fout.close(); }
-}
-
-/**
- * @brief 验证密钥文件是否存在且格式正确（只检测，不生成）
- *        密钥格式：fftstudio-fgamecc-YYMMDD－本机IP
- *        位置：miyao.txt（exe 目录 / 上级目录 / 当前工作目录）
- * @return true 验证通过；false 未找到或格式错误
- */
-bool verifyKey() {
-    char exePath[MAX_PATH] = {0};
-    GetModuleFileNameA(NULL, exePath, MAX_PATH);
-    fs::path exeDir = fs::path(exePath).parent_path();
-
-    // 候选密钥位置：exe目录、exe上一级、上两级、当前工作目录
-    vector<fs::path> candidates = {
-        exeDir / "miyao.txt",
-        exeDir.parent_path() / "miyao.txt",
-        exeDir.parent_path().parent_path() / "miyao.txt",
-        fs::current_path() / "miyao.txt"
-    };
-
-    string content;
-    bool found = false;
-    for (auto& p : candidates) {
-        ifstream f(p);
-        if (f) { getline(f, content); found = true; break; }
-    }
-    if (!found) return false;
-
-    // 校验格式：fftstudio-fgamecc- 开头（与前置程序 createKeyFile 保持一致）
-    if (content.rfind("fftstudio-fgamecc-", 0) != 0) return false;
-
-    // 校验后续至少包含 6 位日期段（YYMMDD）和全角破折号＋IP 段
-    string body = content.substr(string("fftstudio-fgamecc-").size());
-    // body 应为 "261006－192.168.1.1" 格式
-    // 至少 6 位日期 + 全角破折号 + IP（IP 最短 "0.0.0.0" = 7 字符）
-    if (body.size() < 6 + 3 + 7) return false;  // 3 = 全角破折号 UTF-8 字节数
-    // 检查日期段前 6 字符是否为数字
-    for (int i = 0; i < 6; ++i) {
-        if (body[i] < '0' || body[i] > '9') return false;
-    }
-    return true;
-}
-
-/**
- * @brief 检测当前进程是否以管理员权限运行
- * @return true 已提权；false 未提权
- */
-bool IsRunningAsAdmin() {
-    BOOL isAdmin = FALSE;
-    PSID adminGroup = NULL;
-    SID_IDENTIFIER_AUTHORITY ntAuthority = SECURITY_NT_AUTHORITY;
-    if (AllocateAndInitializeSid(&ntAuthority, 2, SECURITY_BUILTIN_DOMAIN_RID,
-        DOMAIN_ALIAS_RID_ADMINS, 0, 0, 0, 0, 0, 0, &adminGroup)) {
-        CheckTokenMembership(NULL, adminGroup, &isAdmin);
-        FreeSid(adminGroup);
-    }
-    return isAdmin == TRUE;
-}
-
-/**
- * @brief 若未以管理员运行，则以 runas 重新启动本程序并退出
- * @param lpCmdLine 原始命令行参数（透传给新进程）
- */
-void RequestAdminElevation(const char* lpCmdLine) {
-    if (IsRunningAsAdmin()) return;
-
-    char exePath[MAX_PATH] = {0};
-    GetModuleFileNameA(NULL, exePath, MAX_PATH);
-    string exeDir = fs::path(exePath).parent_path().string();
-
-    HINSTANCE hInst = ShellExecuteA(NULL, "runas", exePath,
-        lpCmdLine ? lpCmdLine : "", exeDir.c_str(), SW_SHOWNORMAL);
-
-    if ((intptr_t)hInst <= 32) {
-        wstring wStartupErr = utf8ToWide(Lang::t("gui_startup_err"));
-        wstring wNoAdmin = utf8ToWide(Lang::t("gui_no_admin_title"));
-        MessageBoxW(NULL, wStartupErr.c_str(), wNoAdmin.c_str(), MB_OK | MB_ICONERROR);
-    }
-    exit(0);
-}
-
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR lpCmdLine, int) {
     // 启动前先初始化语言（默认中文，提示均含中英对照，方便任意用户阅读）
     Lang::init();
-
-    // 启动前自动获取管理员权限
-    RequestAdminElevation(lpCmdLine);
-
-    // 启动前验证密钥（只检测，不存在则拒绝启动）
-    if (!verifyKey()) {
-        wstring wKeyFail = utf8ToWide(Lang::t("gui_key_fail"));
-        wstring wKeyTitle = utf8ToWide(Lang::t("gui_key_title"));
-        MessageBoxW(NULL, wKeyFail.c_str(), wKeyTitle.c_str(), MB_OK | MB_ICONERROR);
-        return 1;
-    }
 
     string args = lpCmdLine ? lpCmdLine : "";
 
@@ -3817,11 +3652,3 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR lpCmdLine, int) {
     }
     return 0;
 }
-
-#else
-
-int main() {
-    return consoleMain();
-}
-
-#endif
